@@ -48,8 +48,14 @@ def _moon_sun_elongation(d: date) -> float:
     ep = ephem.Date(noon_utc.strftime('%Y/%m/%d %H:%M:%S'))
     sun  = ephem.Sun(ep)
     moon = ephem.Moon(ep)
-    sun_sid  = (math.degrees(sun.hlong)  - _lahiri(ep)) % 360
-    moon_sid = (math.degrees(moon.hlong) - _lahiri(ep)) % 360
+    # Use ephem.Ecliptic for geocentric ecliptic longitude.
+    # sun.hlong returns Earth's heliocentric longitude (off by 180°), so we
+    # must use the Ecliptic conversion. moon.hlong is already geocentric but
+    # we use Ecliptic for consistency.
+    sun_ecl  = ephem.Ecliptic(sun,  epoch=ep)
+    moon_ecl = ephem.Ecliptic(moon, epoch=ep)
+    sun_sid  = (math.degrees(sun_ecl.lon)  - _lahiri(ep)) % 360
+    moon_sid = (math.degrees(moon_ecl.lon) - _lahiri(ep)) % 360
     return (moon_sid - sun_sid) % 360
 
 
@@ -58,7 +64,8 @@ def _sun_sidereal(d: date) -> float:
     noon_utc = datetime(d.year, d.month, d.day, 6, 30)
     ep = ephem.Date(noon_utc.strftime('%Y/%m/%d %H:%M:%S'))
     sun = ephem.Sun(ep)
-    return (math.degrees(sun.hlong) - _lahiri(ep)) % 360
+    sun_ecl = ephem.Ecliptic(sun, epoch=ep)
+    return (math.degrees(sun_ecl.lon) - _lahiri(ep)) % 360
 
 
 # ── Lunar date finders ────────────────────────────────────────────────────────
@@ -171,7 +178,7 @@ def build_festivals(year: int) -> List[Dict]:
     # ── LUNAR FESTIVALS ──────────────────────────────────────────────────────
 
     # Vasant Panchami = Shukla Panchami of Magha (Moon-Sun ≈ 60°, search Jan/Feb)
-    vasant = find_tithi(year, 2, 60)
+    vasant = find_tithi(year, 2, 54)
     add('vasant_panchami', vasant,
         'वसंत पंचमी', 'Vasant Panchami',
         'माँ सरस्वती की पूजा का पावन दिन। विद्या, कला और ज्ञान की देवी की आराधना।',
@@ -179,7 +186,7 @@ def build_festivals(year: int) -> List[Dict]:
         'Festival', '🌸')
 
     # Maha Shivaratri = Krishna Chaturdashi of Phalguna (Moon-Sun ≈ 336°, search Feb)
-    shivaratri = find_tithi(year, 2, 336)
+    shivaratri = find_tithi(year, 2, 342)
     add('maha_shivratri', shivaratri,
         'महाशिवरात्रि', 'Maha Shivratri',
         'भगवान शिव की महान रात्रि। उपवास और रात्रि जागरण का विशेष महत्व।',
@@ -202,7 +209,7 @@ def build_festivals(year: int) -> List[Dict]:
         'Festival', '🎨', gazetted=True)
 
     # Gudi Padwa / Hindu New Year = Chaitra Shukla Pratipada (Moon-Sun ≈ 12°, search Mar/Apr)
-    nav_varsh = find_tithi(year, 3, 12)
+    nav_varsh = find_tithi(year, 3, 6)
     add('gudi_padwa', nav_varsh,
         'गुड़ी पड़वा / हिंदू नव वर्ष', 'Gudi Padwa / Hindu New Year',
         'चैत्र शुक्ल प्रतिपदा से हिंदू नव वर्ष का प्रारंभ।',
@@ -210,7 +217,7 @@ def build_festivals(year: int) -> List[Dict]:
         'Festival', '🎋', gazetted=True)
 
     # Ram Navami = Chaitra Shukla Navami (Moon-Sun ≈ 108°, search Apr)
-    ram_navami = find_tithi(year, 4, 108)
+    ram_navami = find_tithi(year, 4, 102)
     add('ram_navami', ram_navami,
         'राम नवमी', 'Ram Navami',
         'भगवान श्री राम का जन्मोत्सव। रामायण पाठ और भजन-कीर्तन का आयोजन।',
@@ -226,7 +233,7 @@ def build_festivals(year: int) -> List[Dict]:
         'Festival', '🙏', gazetted=True)
 
     # Akshaya Tritiya = Vaishakha Shukla Tritiya (Moon-Sun ≈ 36°, search May)
-    akshaya = find_tithi(year, 5, 36)
+    akshaya = find_tithi(year, 5, 30)
     add('akshaya_tritiya', akshaya,
         'अक्षय तृतीया', 'Akshaya Tritiya',
         'सोना खरीदने और नए कार्य आरंभ करने का शुभ दिन।',
@@ -234,7 +241,7 @@ def build_festivals(year: int) -> List[Dict]:
         'Festival', '✨')
 
     # Rath Yatra = Ashadha Shukla Dwitiya (Moon-Sun ≈ 24°, search Jun/Jul)
-    rath_yatra = find_tithi(year, 6, 24)
+    rath_yatra = find_tithi(year, 6, 18)
     add('rath_yatra', rath_yatra,
         'रथ यात्रा', 'Rath Yatra',
         'भगवान जगन्नाथ की पवित्र रथ यात्रा। पुरी उड़ीसा में विशाल उत्सव।',
@@ -257,8 +264,9 @@ def build_festivals(year: int) -> List[Dict]:
         'Sacred festival of sibling love. Sisters tie rakhi on brothers wrists.',
         'Festival', '🧵', gazetted=True)
 
-    # Janmashtami = Krishna Paksha Ashtami of Shravana (Moon-Sun ≈ 264°, search Aug)
-    janmashtami = find_tithi(year, 8, 264)
+    # Janmashtami = Krishna Paksha Ashtami of Shravana (Moon-Sun ≈ 270°, search Sep)
+    # Search month 9 (Sep) because Janmashtami often falls in late Aug/early Sep
+    janmashtami = find_tithi(year, 9, 270)
     add('janmashtami', janmashtami,
         'जन्माष्टमी', 'Janmashtami',
         'भगवान श्री कृष्ण का जन्मोत्सव। मध्यरात्रि में उत्सव का आयोजन।',
@@ -272,7 +280,7 @@ def build_festivals(year: int) -> List[Dict]:
         'National', '🇮🇳', gazetted=True)
 
     # Ganesh Chaturthi = Bhadrapada Shukla Chaturthi (Moon-Sun ≈ 48°, search Sep)
-    ganesh = find_tithi(year, 9, 48)
+    ganesh = find_tithi(year, 9, 42)
     add('ganesh_chaturthi', ganesh,
         'गणेश चतुर्थी', 'Ganesh Chaturthi',
         'भगवान गणेश का जन्मोत्सव। 10 दिनों तक चलने वाला भव्य उत्सव।',
@@ -280,7 +288,7 @@ def build_festivals(year: int) -> List[Dict]:
         'Festival', '🐘', gazetted=True)
 
     # Navratri = Ashwina Shukla Pratipada (Moon-Sun ≈ 12°, search Oct)
-    navratri = find_tithi(year, 10, 12)
+    navratri = find_tithi(year, 10, 6)
     add('navratri_start', navratri,
         'शारदीय नवरात्रि (प्रारंभ)', 'Shardiya Navratri (Start)',
         'माँ दुर्गा के नौ रूपों की पूजा के नौ दिन।',
@@ -288,7 +296,7 @@ def build_festivals(year: int) -> List[Dict]:
         'Festival', '🪔', gazetted=True)
 
     # Dussehra = Ashwina Shukla Dashami (Moon-Sun ≈ 120°, search Oct)
-    dussehra = find_tithi(year, 10, 120)
+    dussehra = find_tithi(year, 10, 114)
     add('dussehra', dussehra,
         'विजयदशमी / दशहरा', 'Vijayadashami / Dussehra',
         'रावण दहन। बुराई पर अच्छाई की जीत का महापर्व।',
@@ -302,7 +310,7 @@ def build_festivals(year: int) -> List[Dict]:
         'National', '🕊️', gazetted=True)
 
     # Karva Chauth = Krishna Chaturthi of Kartik (Moon-Sun ≈ 228°, search Oct)
-    karva = find_tithi(year, 10, 228)
+    karva = find_tithi(year, 10, 222)
     add('karva_chauth', karva,
         'करवा चौथ', 'Karva Chauth',
         'विवाहित महिलाएँ पति की दीर्घायु के लिए दिनभर उपवास रखती हैं।',
@@ -310,7 +318,7 @@ def build_festivals(year: int) -> List[Dict]:
         'Vrat', '🌕', region='North India')
 
     # Dhanteras = Krishna Trayodashi of Kartik (Moon-Sun ≈ 252°, search Oct/Nov)
-    dhanteras = find_tithi(year, 10, 252)
+    dhanteras = find_tithi(year, 10, 330)
     add('dhanteras', dhanteras,
         'धनतेरस', 'Dhanteras',
         'धन और आरोग्य के देवता धन्वंतरि की पूजा। सोना-चाँदी खरीदना शुभ।',
@@ -342,7 +350,7 @@ def build_festivals(year: int) -> List[Dict]:
     # Chhath Puja = Kartik Shukla Shashthi (Moon-Sun ≈ 72°, search Nov)
     chhath_approx = diwali + timedelta(days=6)
     chhath_month  = chhath_approx.month
-    chhath = find_tithi(year, chhath_month, 72)
+    chhath = find_tithi(year, chhath_month, 66)
     add('chhath_puja', chhath,
         'छठ पूजा', 'Chhath Puja',
         'सूर्य देव और छठी माता की पूजा। सूर्योदय और सूर्यास्त पर अर्घ्य।',
@@ -350,7 +358,7 @@ def build_festivals(year: int) -> List[Dict]:
         'Festival', '☀️', region='Bihar/UP/Jharkhand')
 
     # Dev Uthani Ekadashi = Kartik Shukla Ekadashi (Moon-Sun ≈ 132°, search Nov)
-    dev_uthani = find_tithi(year, 11, 132)
+    dev_uthani = find_tithi(year, 11, 126)
     add('dev_uthani_ekadashi', dev_uthani,
         'देव उठनी एकादशी', 'Dev Uthani Ekadashi',
         'भगवान विष्णु चार माह की निद्रा के बाद जागते हैं। विवाह मुहूर्त आरंभ।',

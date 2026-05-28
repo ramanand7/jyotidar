@@ -154,10 +154,12 @@ def generate_rashifal(target_date: date, panchang: dict, retries: int = 3) -> di
         try:
             msg = ai.messages.create(
                 model='claude-haiku-4-5-20251001',
-                max_tokens=4096,
+                max_tokens=8000,
                 system=_SYSTEM_PROMPT,
                 messages=[{'role': 'user', 'content': prompt}],
             )
+            if msg.stop_reason == 'max_tokens':
+                raise ValueError('Response truncated (max_tokens hit) — increase max_tokens')
             raw = msg.content[0].text.strip()
             # Strip markdown code fences if present
             if raw.startswith('```'):
@@ -177,13 +179,32 @@ def upsert_panchang(p: dict):
     print(f'  ✅ panchang  → {p["panchang_date"]}')
 
 
+_REQUIRED_FIELDS = [
+    'title_hindi', 'title_english', 'prediction_hindi', 'prediction_english',
+    'score_health', 'score_love', 'score_career', 'score_finance', 'score_family', 'score_overall',
+    'tip1_hindi', 'tip1_english', 'tip2_hindi', 'tip2_english', 'tip3_hindi', 'tip3_english',
+    'remedy_hindi', 'remedy_english',
+]
+
+def _clamp_score(val) -> int:
+    """Convert to int and clamp to 0–100 so DB CHECK constraint is never violated."""
+    return max(0, min(100, int(val)))
+
+
 def upsert_rashifal(target_date: date, rashifal_map: dict):
     rows = []
     for rashi_id, _, _ in RASHIS:
         if rashi_id not in rashifal_map:
             print(f'  ⚠️  missing rashifal for {rashi_id}')
             continue
-        r  = rashifal_map[rashi_id]
+        r = rashifal_map[rashi_id]
+
+        # Validate all required fields are present before building the row
+        missing = [f for f in _REQUIRED_FIELDS if f not in r]
+        if missing:
+            print(f'  ⚠️  {rashi_id}: missing fields {missing} — skipping')
+            continue
+
         ce, ch = LUCKY_COLOR[rashi_id]
         rows.append({
             'rashifal_date':       target_date.isoformat(),
@@ -196,12 +217,12 @@ def upsert_rashifal(target_date: date, rashifal_map: dict):
             'lucky_color_english': ce,
             'lucky_color_hindi':   ch,
             'compatible_rashi_id': COMPATIBLE[rashi_id],
-            'score_health':        int(r['score_health']),
-            'score_love':          int(r['score_love']),
-            'score_career':        int(r['score_career']),
-            'score_finance':       int(r['score_finance']),
-            'score_family':        int(r['score_family']),
-            'score_overall':       int(r['score_overall']),
+            'score_health':        _clamp_score(r['score_health']),
+            'score_love':          _clamp_score(r['score_love']),
+            'score_career':        _clamp_score(r['score_career']),
+            'score_finance':       _clamp_score(r['score_finance']),
+            'score_family':        _clamp_score(r['score_family']),
+            'score_overall':       _clamp_score(r['score_overall']),
             'tip1_hindi':          r['tip1_hindi'],
             'tip1_english':        r['tip1_english'],
             'tip2_hindi':          r['tip2_hindi'],

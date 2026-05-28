@@ -98,7 +98,7 @@ HINDU_MONTH_HI = [
 
 # Rahu Kaal slot order by vara index (0=Sun … 6=Sat)
 # Slot 1 = first 1.5-hour block after sunrise
-RAHU_SLOT     = [7, 1, 6, 4, 5, 3, 2]
+RAHU_SLOT     = [8, 2, 7, 5, 6, 4, 3]
 GULIKA_SLOT   = [6, 5, 4, 3, 2, 1, 7]
 YAMAGAN_SLOT  = [4, 3, 2, 1, 7, 6, 5]
 
@@ -123,8 +123,13 @@ def _observer(utc_dt: datetime) -> ephem.Observer:
 
 
 def _sidereal_lon(body, ephem_date) -> float:
-    """Tropical → sidereal longitude (degrees) for a computed body."""
-    lon_deg = math.degrees(body.hlong)
+    """Tropical → sidereal longitude (degrees) for a computed body.
+    Uses ephem.Ecliptic for geocentric ecliptic longitude.
+    Note: body.hlong gives Earth's heliocentric for the Sun (off by 180°),
+    so we must use the Ecliptic conversion instead.
+    """
+    ecl = ephem.Ecliptic(body, epoch=ephem_date)
+    lon_deg = math.degrees(ecl.lon)
     return (lon_deg - _lahiri_ayanamsha(ephem_date)) % 360.0
 
 
