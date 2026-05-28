@@ -1,0 +1,2 @@
+/Users/ramanandsharma/Downloads/jyotish_darshan/android/app/.cxx/Debug/5b2r5t29/armeabi-v7a/CMakeFiles/edit_cache.dir
+/Users/ramanandsharma/Downloads/jyotish_darshan/android/app/.cxx/Debug/5b2r5t29/armeabi-v7a/CMakeFiles/rebuild_cache.dir
